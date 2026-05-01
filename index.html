@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Okiki_EduTrack — Attendance</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo"><div class="logo-mark">Okiki_EduTrack</div><div class="logo-sub">School Management System</div></div>
+  <nav>
+    <div class="nav-section">Overview</div>
+    <a class="nav-item" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".9"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".5"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".5"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".3"/></svg>Dashboard</a>
+    <div class="nav-section">Academics</div>
+    <a class="nav-item" href="students.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2 13c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Students</a>
+    <a class="nav-item" href="classes.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 7h6M5 9.5h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>Classes</a>
+    <a class="nav-item" href="results.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 13V8M6.5 13V5M10 13V7M13.5 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Results</a>
+    <div class="nav-section">Admin</div>
+    <a class="nav-item" href="teachers.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="2.5" fill="currentColor" opacity=".8"/><path d="M1 13c0-2.8 2.2-5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11 9v5M8.5 11.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Teachers</a>
+    <a class="nav-item active" href="attendance.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v3M11 1v3M2 7h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.5 10.5l1.5 1.5 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Attendance</a>
+  </nav>
+  <div class="sidebar-footer">Data stored in your browser</div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="page-title">Attendance</div>
+    <div class="topbar-right">
+      <input type="date" id="date-picker" style="width:auto;padding:7px 11px">
+      <div class="tabs" style="border:none;margin:0;padding:0">
+        <div class="tab active" id="tab-mark" onclick="switchView('mark')">Mark Today</div>
+        <div class="tab" id="tab-report" onclick="switchView('report')">Report</div>
+      </div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="filter-row" id="class-chips"></div>
+    <div id="att-area"></div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+let activeClass = CLASSES[0];
+let activeView  = 'mark';
+const dp = document.getElementById('date-picker');
+dp.value = new Date().toISOString().split('T')[0];
+dp.onchange = () => render();
+
+function switchView(v) {
+  activeView = v;
+  document.getElementById('tab-mark').classList.toggle('active', v==='mark');
+  document.getElementById('tab-report').classList.toggle('active', v==='report');
+  render();
+}
+
+function buildChips() {
+  document.getElementById('class-chips').innerHTML =
+    CLASSES.map(c=>`<span class="chip${activeClass===c?' active':''}" onclick="activeClass='${c}';render()">${c}</span>`).join('');
+}
+
+function markAtt(sid, cls, date, status) {
+  const DB = loadDB();
+  DB.attendance = DB.attendance.filter(a => !(a.studentId===sid && a.date===date));
+  DB.attendance.push({ studentId: sid, class: cls, date, status });
+  saveDB(DB);
+  render();
+}
+
+function markAll(cls, date, status) {
+  const DB   = loadDB();
+  const list = classStudents(DB, cls);
+  list.forEach(s => {
+    DB.attendance = DB.attendance.filter(a => !(a.studentId===s.id && a.date===date));
+    DB.attendance.push({ studentId: s.id, class: cls, date, status });
+  });
+  saveDB(DB);
+  render();
+}
+
+function render() {
+  buildChips();
+  const DB   = loadDB();
+  const date = dp.value;
+  const sts  = classStudents(DB, activeClass);
+
+  if (activeView === 'mark') {
+    const dayRecs  = DB.attendance.filter(a => a.date===date && a.class===activeClass);
+    const present  = dayRecs.filter(a=>a.status==='Present').length;
+    const absent   = dayRecs.filter(a=>a.status==='Absent').length;
+    const unmarked = sts.length - dayRecs.length;
+
+    document.getElementById('att-area').innerHTML = `
+    <div class="cards-row" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+      <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value">${sts.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Present</div><div class="stat-value" style="color:var(--green)">${present}</div></div>
+      <div class="stat-card"><div class="stat-label">Absent</div><div class="stat-value" style="color:var(--red)">${absent}</div></div>
+      <div class="stat-card"><div class="stat-label">Unmarked</div><div class="stat-value" style="color:var(--amber)">${unmarked}</div></div>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-header">
+        ${activeClass} — ${date}
+        <div style="display:flex;gap:6px">
+          ${sts.length > 0 ? `
+          <button class="btn btn-success btn-sm" onclick="markAll('${activeClass}','${date}','Present')">✓ All Present</button>
+          <button class="btn btn-danger btn-sm" onclick="markAll('${activeClass}','${date}','Absent')">✗ All Absent</button>` : ''}
+        </div>
+      </div>
+      ${sts.length === 0
+        ? `<div class="empty-state"><div class="empty-icon">📅</div>No students in ${activeClass}</div>`
+        : `<table>
+            <thead><tr><th>Student</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              ${sts.map(s => {
+                const rec = dayRecs.find(a=>a.studentId===s.id);
+                return `<tr>
+                  <td><div style="display:flex;align-items:center;gap:8px">${avatar(s.name,26,10)}${s.name}</div></td>
+                  <td>${rec
+                    ? `<span class="badge badge-${rec.status.toLowerCase()}">${rec.status}</span>`
+                    : `<span style="font-size:12px;color:var(--text3)">Not marked</span>`
+                  }</td>
+                  <td>
+                    <div style="display:flex;gap:4px">
+                      <button class="btn btn-success btn-sm" onclick="markAtt('${s.id}','${activeClass}','${date}','Present')">✓ Present</button>
+                      <button class="btn btn-danger btn-sm" onclick="markAtt('${s.id}','${activeClass}','${date}','Absent')">✗ Absent</button>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+    </div>`;
+  }
+
+  else {
+    // Report view — summary per student for this class
+    const allRecs = DB.attendance.filter(a=>a.class===activeClass);
+    const dates   = [...new Set(allRecs.map(a=>a.date))].sort((a,b)=>b.localeCompare(a));
+
+    document.getElementById('att-area').innerHTML = `
+    <div class="table-wrap">
+      <div class="table-header">${activeClass} — Attendance Summary (${dates.length} school days recorded)</div>
+      ${sts.length === 0
+        ? `<div class="empty-state"><div class="empty-icon">📋</div>No students in ${activeClass}</div>`
+        : `<table>
+            <thead><tr><th>Student</th><th>Present</th><th>Absent</th><th>Total Days</th><th>Rate</th></tr></thead>
+            <tbody>
+              ${sts.map(s => {
+                const recs    = DB.attendance.filter(a=>a.studentId===s.id&&a.class===activeClass);
+                const present = recs.filter(a=>a.status==='Present').length;
+                const absent  = recs.filter(a=>a.status==='Absent').length;
+                const tot     = present + absent;
+                const pct     = tot ? Math.round(present/tot*100) : 0;
+                const color   = pct >= 75 ? 'var(--green)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
+                return `<tr>
+                  <td><div style="display:flex;align-items:center;gap:8px">${avatar(s.name,26,10)}<a href="profile.html?id=${s.id}" style="color:var(--text);text-decoration:none">${s.name}</a></div></td>
+                  <td style="color:var(--green);font-family:'DM Mono',monospace">${present}</td>
+                  <td style="color:var(--red);font-family:'DM Mono',monospace">${absent}</td>
+                  <td style="font-family:'DM Mono',monospace">${tot}</td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+                      <span style="font-size:12px;color:${color};font-family:'DM Mono',monospace">${pct}%</span>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+    </div>`;
+  }
+}
+
+render();
+</script>
+</body>
+</html>

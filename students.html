@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Okiki_EduTrack — Students</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">Okiki_EduTrack</div>
+    <div class="logo-sub">School Management System</div>
+  </div>
+  <nav>
+    <div class="nav-section">Overview</div>
+    <a class="nav-item" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".9"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".5"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".5"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".3"/></svg>Dashboard</a>
+    <div class="nav-section">Academics</div>
+    <a class="nav-item active" href="students.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2 13c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Students</a>
+    <a class="nav-item" href="classes.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 7h6M5 9.5h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>Classes</a>
+    <a class="nav-item" href="results.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 13V8M6.5 13V5M10 13V7M13.5 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Results</a>
+    <div class="nav-section">Admin</div>
+    <a class="nav-item" href="teachers.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="2.5" fill="currentColor" opacity=".8"/><path d="M1 13c0-2.8 2.2-5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11 9v5M8.5 11.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Teachers</a>
+    <a class="nav-item" href="attendance.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v3M11 1v3M2 7h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.5 10.5l1.5 1.5 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Attendance</a>
+  </nav>
+  <div class="sidebar-footer">Data stored in your browser</div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="page-title">Students</div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input id="search" placeholder="Search name or ID…" oninput="renderList()">
+      </div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Student</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="filter-row" id="filters"></div>
+    <div id="list-area"></div>
+    <div id="count" style="margin-top:10px;font-size:12px;color:var(--text3)"></div>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+
+<script src="shared.js"></script>
+<script>
+let DB = loadDB();
+let classFilter  = '';
+let genderFilter = '';
+
+// Build filter chips
+function buildFilters() {
+  const fr = document.getElementById('filters');
+  fr.innerHTML = `
+    <span class="chip${!classFilter?' active':''}" onclick="classFilter='';renderList()">All Classes</span>
+    ${CLASSES.map(c=>`<span class="chip${classFilter===c?' active':''}" onclick="classFilter='${c}';renderList()">${c}</span>`).join('')}
+    <div class="filter-sep"></div>
+    <span class="chip${!genderFilter?' active':''}" onclick="genderFilter='';renderList()">All</span>
+    <span class="chip${genderFilter==='Male'?' active':''}" onclick="genderFilter='Male';renderList()">Male</span>
+    <span class="chip${genderFilter==='Female'?' active':''}" onclick="genderFilter='Female';renderList()">Female</span>
+  `;
+}
+
+function renderList() {
+  buildFilters();
+  DB = loadDB();
+  let list = DB.students;
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  if (q) list = list.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
+  if (classFilter)  list = list.filter(s => s.class  === classFilter);
+  if (genderFilter) list = list.filter(s => s.gender === genderFilter);
+
+  document.getElementById('count').textContent = `Showing ${list.length} of ${DB.students.length} students`;
+
+  document.getElementById('list-area').innerHTML = `
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Student</th><th>ID</th><th>Class</th><th>Gender</th><th>Age</th><th>Parent Phone</th><th>Actions</th></tr></thead>
+      <tbody>
+        ${list.length === 0
+          ? `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">👤</div>${DB.students.length===0?'No students yet. Click "+ Add Student" to begin.':'No students match your search/filters.'}</div></td></tr>`
+          : list.map(s => `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                ${avatar(s.name)}
+                <div>
+                  <div style="font-weight:500">${s.name}</div>
+                  <div style="font-size:11px;color:var(--text3)">${s.address||''}</div>
+                </div>
+              </div>
+            </td>
+            <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)">${s.id}</td>
+            <td><span class="badge badge-class">${s.class}</span></td>
+            <td><span class="badge badge-${s.gender==='Male'?'male':'female'}">${s.gender}</span></td>
+            <td>${s.age||'—'}</td>
+            <td>${s.parentPhone||'—'}</td>
+            <td>
+              <div style="display:flex;gap:4px">
+                <a class="btn btn-ghost btn-sm" href="profile.html?id=${s.id}">View</a>
+                <button class="btn btn-ghost btn-sm" onclick="openEditModal('${s.id}')">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function deleteStudent(id) {
+  if (!confirm('Delete this student and all their records?')) return;
+  DB.students   = DB.students.filter(s => s.id !== id);
+  DB.results    = DB.results.filter(r => r.studentId !== id);
+  DB.attendance = DB.attendance.filter(a => a.studentId !== id);
+  saveDB(DB);
+  renderList();
+}
+
+// ---- Modal ----
+function openAddModal()    { openStudentModal(null); }
+function openEditModal(id) { openStudentModal(DB.students.find(s=>s.id===id)); }
+
+function openStudentModal(s) {
+  showModal(`
+  <div class="modal-title">${s ? 'Edit Student' : 'Add New Student'}</div>
+  <div class="form-grid">
+    <div class="form-group form-full">
+      <label>Full Name *</label>
+      <input id="s-name" value="${s?.name||''}" placeholder="e.g. Amina Yusuf">
+    </div>
+    <div class="form-group">
+      <label>Date of Birth</label>
+      <input type="date" id="s-dob" value="${s?.dob||''}">
+    </div>
+    <div class="form-group">
+      <label>Age</label>
+      <input type="number" id="s-age" value="${s?.age||''}" placeholder="13" min="4" max="25">
+    </div>
+    <div class="form-group">
+      <label>Gender *</label>
+      <select id="s-gender">
+        <option value="">Select…</option>
+        <option${s?.gender==='Male'?' selected':''}>Male</option>
+        <option${s?.gender==='Female'?' selected':''}>Female</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Class *</label>
+      <select id="s-class">
+        <option value="">Select…</option>
+        ${CLASSES.map(c=>`<option${s?.class===c?' selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group form-full">
+      <label>Address</label>
+      <input id="s-address" value="${s?.address||''}" placeholder="Home address">
+    </div>
+    <div class="form-group">
+      <label>Parent / Guardian Name</label>
+      <input id="s-pname" value="${s?.parentName||''}" placeholder="Mr./Mrs. Name">
+    </div>
+    <div class="form-group">
+      <label>Parent Phone</label>
+      <input id="s-pphone" value="${s?.parentPhone||''}" placeholder="08012345678">
+    </div>
+    <div class="form-group form-full">
+      <label>Parent Email</label>
+      <input type="email" id="s-pemail" value="${s?.parentEmail||''}" placeholder="parent@example.com">
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveStudent('${s?.id||''}')">${s?'Save Changes':'Add Student'}</button>
+  </div>`);
+}
+
+function saveStudent(existingId) {
+  DB = loadDB();
+  const name   = document.getElementById('s-name').value.trim();
+  const gender = document.getElementById('s-gender').value;
+  const cls    = document.getElementById('s-class').value;
+  if (!name || !gender || !cls) { alert('Name, gender and class are required.'); return; }
+
+  const data = {
+    name, gender, class: cls,
+    dob: document.getElementById('s-dob').value,
+    age: document.getElementById('s-age').value,
+    address:     document.getElementById('s-address').value,
+    parentName:  document.getElementById('s-pname').value,
+    parentPhone: document.getElementById('s-pphone').value,
+    parentEmail: document.getElementById('s-pemail').value,
+  };
+
+  if (existingId) {
+    const i = DB.students.findIndex(s => s.id === existingId);
+    if (i > -1) DB.students[i] = { ...DB.students[i], ...data };
+  } else {
+    data.id = genStudentId(DB);
+    DB.students.push(data);
+  }
+  saveDB(DB);
+  closeModal();
+  renderList();
+}
+
+// Init
+renderList();
+</script>
+</body>
+</html>
